@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Record and download MindRove Armband 2 EMG and motion data.">
+<title>MindRove Recorder</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+<script src="/games.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">∿</span> MindRove Recorder</div>
+  <div class="top-actions"><a class="games-link" href="#games">Games</a><div id="status" class="status" role="status"><span></span><b>Disconnected</b></div></div>
+</header>
+<main>
+  <div class="intro">
+    <div><p class="eyebrow">MINDROVE ARMBAND 2</p><h1>Signal recorder</h1></div>
+    <p class="subtitle">Capture EMG and motion data to CSV on this computer.</p>
+  </div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <div class="workspace">
+    <aside class="controls" aria-label="Recorder controls">
+      <section class="panel control">
+        <h2>Connection</h2>
+        <label for="source">Signal source</label>
+        <select id="source"><option value="device">MindRove Armband 2</option><option value="demo">Demo signal</option></select>
+        <div id="network">
+          <div class="network">
+            <div><label for="address">Device IP</label><input id="address" value="192.168.4.1" spellcheck="false"></div>
+            <div><label for="port">Port</label><input id="port" type="number" value="4210" min="1" max="65535"></div>
+          </div>
+          <p class="hint">Join the armband’s Wi‑Fi network before connecting.</p>
+        </div>
+        <button id="connect" type="button" class="secondary">Connect</button>
+      </section>
+      <section class="panel control">
+        <h2>Recording</h2>
+        <label for="session">Session name</label>
+        <input id="session" placeholder="e.g. wrist-flexion-01" maxlength="48">
+        <div class="stats">
+          <div><span>Elapsed</span><strong id="elapsed">00:00</strong></div>
+          <div><span>Samples saved</span><strong id="count">0</strong></div>
+        </div>
+        <button id="record" type="button" disabled><i aria-hidden="true"></i><span>Start recording</span></button>
+      </section>
+    </aside>
+    <section class="panel signal">
+      <div class="signal-header">
+        <div><h2>Live EMG</h2><p class="hint">Last 1 second · Each channel auto-scaled</p></div>
+        <span id="rate" class="readout">8 CH · 500 HZ NOMINAL</span>
+      </div>
+      <div class="plot">
+        <div id="labels" class="labels" aria-hidden="true"></div>
+        <canvas id="chart" aria-label="Live traces for eight EMG channels" role="img"></canvas>
+        <p id="empty-signal">Connect a source to see live signals.</p>
+      </div>
+      <div class="ticks" aria-hidden="true"><span>−1.0 s</span><span>−0.75 s</span><span>−0.5 s</span><span>−0.25 s</span><span>Now</span></div>
+      <div class="signal-footer">CSV includes 8 EMG channels, 3-axis acceleration, and 3-axis gyroscope data.</div>
+    </section>
+  </div>
+  <section class="panel motion" aria-labelledby="motion-title">
+    <div class="signal-header">
+      <div><h2 id="motion-title">Motion tests</h2><p id="test-description" class="hint">Classify anterior and dorsal movement.</p></div>
+      <span id="motion-status" class="readout">UNCALIBRATED</span>
+    </div>
+    <div class="test-selection">
+      <label for="motion-test">Test</label>
+      <select id="motion-test">
+        <option value="anterior_dorsal">Anterior / dorsal</option>
+        <option value="tilt">Forearm tilt (up / down)</option>
+        <option value="elevation">Forearm elevation (gravity)</option>
+        <option value="vertical">Vertical motion (lift / drop)</option>
+        <option value="rotation">Forearm rotation (left / right)</option>
+        <option value="wrist">Wrist flexion / extension / rest</option>
+      </select>
+    </div>
+    <div class="gate-controls">
+      <div>
+        <label class="gate-switch" for="emg-gate-enabled">
+          <input id="emg-gate-enabled" type="checkbox" checked disabled> Require EMG activation
+        </label>
+        <p id="threshold-hint" class="hint">100% uses the calibrated threshold. Lower values are easier to trigger.</p>
+      </div>
+      <div class="gate-percent">
+        <label for="emg-threshold-percent">Threshold (%)</label>
+        <input id="emg-threshold-percent" type="number" min="1" max="300" step="1" value="100" required disabled aria-describedby="threshold-hint">
+      </div>
+    </div>
+    <div class="motion-grid">
+      <div class="motion-guide">
+        <p id="calibration-step" class="motion-step" hidden></p>
+        <p id="calibration-guide" aria-live="polite">Connect the band to calibrate.</p>
+        <p id="calibration-detail" class="hint">Calibrate after putting on or repositioning the armband.</p>
+        <p id="calibration-error" class="motion-error" role="alert" hidden></p>
+        <button type="button" id="calibrate" class="secondary" disabled>Start calibration</button>
+        <button type="button" id="calibrate-emg" class="secondary" hidden disabled>Calibrate EMG gate</button>
+      </div>
+      <div class="motion-readings">
+        <div><span>EMG RMS</span><strong id="motion-rms">—</strong></div>
+        <div id="threshold-reading"><span>Effective EMG threshold</span><strong id="motion-threshold">—</strong></div>
+        <div id="gate-reading"><span>Activation gate</span><strong id="motion-gate">—</strong></div>
+        <div id="axis-reading"><span id="axis-label">Direction axis</span><strong id="axis-accel">—</strong></div>
+        <div id="accuracy-reading" hidden><span>Held-out calibration accuracy</span><strong id="wrist-accuracy">—</strong></div>
+        <div class="motion-direction"><span id="motion-event-label">Last detected motion</span><strong id="motion-event">—</strong></div>
+      </div>
+    </div>
+  </section>
+  <section id="games" class="panel arcade" aria-labelledby="games-title">
+    <div class="signal-header">
+      <div><h2 id="games-title">Motion games</h2><p class="hint" id="game-description">Return the ball to the target wall and keep your rally going.</p></div>
+      <span id="game-axes-label" class="readout">1 AXIS</span>
+    </div>
+    <div class="game-settings">
+      <div><label for="game-kind">Game</label><select id="game-kind">
+        <option value="rally">Wall Rally</option>
+        <option value="beacons">Beacon Run</option>
+        <option value="drift">Drift Field</option>
+      </select></div>
+      <div><label for="game-controls">Controls</label><select id="game-controls">
+        <option value="keyboard">Keyboard</option>
+        <option value="armband">Armband</option>
+      </select></div>
+      <div id="game-vertical-field" hidden><label for="game-vertical">Up / down</label><select id="game-vertical">
+        <option value="tilt">Forearm tilt</option>
+        <option value="elevation">Forearm elevation (gravity)</option>
+        <option value="vertical">Vertical motion (lift / drop)</option>
+        <option value="rotation">Forearm rotation</option>
+        <option value="wrist">Wrist extension / flexion</option>
+      </select></div>
+    </div>
+    <p id="game-setup" class="hint">Focus the game and use the arrow keys.</p>
+    <div id="game-calibrations" class="game-calibrations" hidden></div>
+    <div class="game-stage">
+      <div class="game-hud"><strong id="game-score">Score 0</strong><span id="game-meter">3 lives</span><span id="game-stick" hidden></span></div>
+      <canvas id="game-canvas" width="720" height="360" tabindex="0" aria-label="Motion game area. Use the up and down arrow keys in keyboard mode." aria-describedby="game-description"></canvas>
+      <div id="game-overlay"><strong id="game-overlay-title">Wall Rally</strong><p id="game-overlay-note">Press Start to play.</p></div>
+    </div>
+    <div class="game-actions">
+      <button type="button" id="game-start">Start</button>
+      <button type="button" id="game-pause" class="secondary" disabled>Pause</button>
+      <button type="button" id="game-neutral" class="secondary" hidden disabled>Clear direction</button>
+    </div>
+    <p id="game-error" class="motion-error" role="alert" hidden></p>
+    <p id="game-announcement" class="sr-only" aria-live="polite"></p>
+  </section>
+  <section class="panel saved" aria-labelledby="recordings-title">
+    <div class="saved-header"><h2 id="recordings-title">Saved recordings</h2><span id="file-count">0 files</span></div>
+    <p id="files-empty" class="hint">Completed recordings appear here.</p>
+    <ul id="files"></ul>
+  </section>
+</main>
+</body>
+</html>
